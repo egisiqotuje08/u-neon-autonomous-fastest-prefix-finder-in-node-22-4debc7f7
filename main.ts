@@ -20,6 +20,10 @@ const offs: number[] = [];
 const lens: number[] = [];
 let pos = 0;
 
+// Decode pass: walk line by line, appending code points to the
+// shared cps array. Lines shorter than 8 code points are rewound
+// (pos reset) so they cost nothing downstream. cps is sized n+1,
+// an upper bound on code points (each needs at least one byte).
 let s = 0;
 while (s < n) {
   let e = buf.indexOf(10, s);
@@ -80,6 +84,9 @@ if (m >= 2) {
     return la - lb;
   });
 
+  // Adjacent LCPs in sorted order. Any shared prefix of a set of
+  // lines is bounded by the minimum LCP inside the set's sorted
+  // window, which is exactly what the stack sweep exploits.
   const lcp = new Int32Array(m + 1);
   for (let j = 1; j < m; j++) {
     const a = idx[j - 1];
@@ -152,6 +159,9 @@ if (bestLine < 0 || bestCount < 2) {
   prefixBuf = Buffer.from(parts.join(""), "utf8");
 }
 
+// Output: prefix bytes exactly as they appear in the input (the
+// re-encode is byte-identical for valid UTF-8), then LF, the count
+// in decimal, and a final LF. Nothing else is written.
 const outName = /\.in$/.test(name) ? name.replace(/\.in$/, ".out") : name + ".out";
 fs.mkdirSync("/output", { recursive: true });
 fs.writeFileSync(
