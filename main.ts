@@ -138,6 +138,9 @@ if (m >= 2) {
   }
 }
 
+// bestStart remembers the sorted-window start of the current best
+// so equal (count, length) candidates keep the earliest window,
+// which is the smaller prefix in code point order.
 var bestStart = -1;
 function bestStartIdx(): number {
   return bestStart;
