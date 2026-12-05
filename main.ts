@@ -1,3 +1,13 @@
+// Fastest Prefix Finder — sort + LCP + monotonic-stack sweep.
+// Plan: split the input on LF bytes (safe: LF never appears inside a
+// multi-byte UTF-8 sequence), decode each line to code points with a
+// hand-written decoder, keep lines of at least 8 code points, sort
+// them in code point order, compute adjacent longest-common-prefix
+// lengths, then sweep the LCP array with a monotonic stack so every
+// maximal window sharing a prefix is considered exactly once.
+// Winner: largest line count, then longest prefix, then smallest in
+// code point order. The winning code points are re-encoded to UTF-8
+// in chunks to avoid spread-argument stack overflow on long lines.
 import fs from "node:fs";
 
 const files = fs.readdirSync("/input");
@@ -46,6 +56,9 @@ while (s < n) {
   s = e + 1;
 }
 
+// best* track the current winner across stack pops. Ties on count
+// prefer the longer prefix; remaining ties prefer the smaller prefix
+// in code point order, which the sorted order surfaces first.
 let bestLine = -1;
 let bestLen = 0;
 let bestCount = 0;
@@ -82,6 +95,10 @@ if (m >= 2) {
   }
   lcp[m] = 0;
 
+  // Monotonic stack over LCP heights: sh holds heights, ss the
+  // window start for each height. Popping a height closes its
+  // maximal window [start, j), whose line count is j - start and
+  // whose shared prefix length is the popped height.
   const sh = new Int32Array(m + 1);
   const ss = new Int32Array(m + 1);
   let top = 0; // number of items in stack
@@ -119,6 +136,8 @@ function bestStartIdx(): number {
   return bestStart;
 }
 
+// No qualifying prefix (fewer than two lines share 8+ code points)
+// means the brief's empty answer: just LF, 0, LF.
 let prefixBuf: Buffer;
 if (bestLine < 0 || bestCount < 2) {
   prefixBuf = Buffer.alloc(0);
